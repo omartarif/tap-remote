@@ -159,10 +159,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px;
       <button data-key="3" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m3.5 11.5 8.5-8 8.5 8M6 9.5V20h12V9.5"/></svg></button>
     </div>
     <div class="dial">
-      <button data-key="19" data-repeat aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
-      <button data-key="22" data-repeat aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-      <button data-key="21" data-repeat aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
-      <button data-key="20" data-repeat aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button data-key="19" data-press aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+      <button data-key="22" data-press aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button data-key="21" data-press aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button data-key="20" data-press aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       <button class="ok" data-key="23" data-hold aria-label="OK"><span>OK</span></button>
     </div>
     <div class="side">
@@ -359,14 +359,18 @@ function niceName(pkg) {
 }
 
 // ---- Remote keys: act on touch, repeat while held ----
+// An arrow (data-press) goes down on the TV with the finger and comes up with it, as on a real remote. The TV repeats it
+// by itself, and a pointer on the screen, as in Downloader, moves for as long as it is down.
 
 document.querySelectorAll("[data-key]").forEach(function (b) {
-  var code = +b.dataset.key, wait = 0, repeat = 0, held = false, down = false, touched = false;
+  var code = +b.dataset.key, wait = 0, repeat = 0, held = false, down = false, touched = false, finger = 0;
   function press(how) { Native.key(code, how || 3); }
   b.addEventListener("pointerdown", function (e) {
     if (e.button) return;
-    down = touched = true; held = false;
+    if (down && "press" in b.dataset) return; // A second finger on the same arrow.
+    down = touched = true; held = false; finger = e.pointerId;
     Native.tick();
+    if ("press" in b.dataset) { press(1); return; }
     if ("hold" in b.dataset) { wait = setTimeout(function () { held = true; press(1); }, 450); return; }
     press();
     if ("repeat" in b.dataset) wait = setTimeout(function () { repeat = setInterval(press, 120); }, 380);
@@ -375,9 +379,15 @@ document.querySelectorAll("[data-key]").forEach(function (b) {
     if (!down) return;
     down = false;
     clearTimeout(wait); clearInterval(repeat);
+    if ("press" in b.dataset) press(2);
     if ("hold" in b.dataset) { if (held) press(2); else if (e.type === "pointerup") press(); }
   }
   ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { b.addEventListener(t, up); });
+  if ("press" in b.dataset) {
+    // However the touch ends, the TV has to hear of it, or the arrow stays down there.
+    ["pointerup", "pointercancel"].forEach(function (t) { window.addEventListener(t, function (e) { if (e.pointerId === finger) up(e); }); });
+    window.addEventListener("blur", up);
+  }
   // Screen readers and keyboards click without touching.
   b.addEventListener("click", function () { if (!touched) press(); touched = false; });
   b.addEventListener("contextmenu", function (e) { e.preventDefault(); });

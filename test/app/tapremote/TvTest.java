@@ -92,6 +92,9 @@ public class TvTest {
         ctl("{\"clear\":1}"); write(tv, "{\"id\":16,\"text\":\"\",\"digits\":true}", "12a"); int tries = ctl("{}").split("edit:").length - 1; tv.write("12ab"); Thread.sleep(1500); int more = ctl("{}").split("edit:").length - 1 - tries; check("a box that refuses letters does not start a fight (" + tries + ", then " + more + ")", box().startsWith("12") && tries <= 4 && more <= 1);
         write(tv, "{\"id\":17,\"text\":\"\"}", "x"); ctl("{\"tvtypes\":\"xyz\"}"); check("text entered on the TV comes back", soon(1000, () -> tv.client().textBox().text.equals("xyz")));
         ctl("{\"clear\":1}"); tv.write("xyz!"); tv.enter(); Thread.sleep(400); check("Enter waits for the text", ctl("{}").contains("\"edit:3:3:!\", \"key:66:3\""));
+        ctl("{\"clear\":1,\"moved\":0}"); tv.key(22, RemoteClient.SHORT); Thread.sleep(300); check("a pointer on the TV ignores a press without length", ctl("{}").contains("\"moved\": 0"));
+        tv.key(22, RemoteClient.HOLD); Thread.sleep(400); tv.key(22, RemoteClient.LET_GO); check("and moves while the arrow is held", soon(1000, () -> { int m = new org.json.JSONObject(ctl("{}")).getInt("moved"); return m > 300 && m < 700; }));
+        ctl("{\"clear\":1}"); tv.key(19, RemoteClient.HOLD); tv.key(20, RemoteClient.HOLD); tv.letGoOfKeys(); tv.key(19, RemoteClient.LET_GO); Thread.sleep(300); String up = ctl("{}"); check("leaving the app lets go of every held key, once", up.contains("key:19:2") && up.contains("key:20:2") && up.split("key:19:2").length == 2);
         ctl("{\"box\":null,\"clear\":1}"); soon(1000, () -> tv.client().textBox() == null); tv.write("lost"); tv.type("blind"); Thread.sleep(300); check("without a box only the manual way sends", ctl("{}").contains("\"text:blind\"") && !ctl("{}").contains("lost"));
 
         // ---- Sharing from the phone's YouTube app ----

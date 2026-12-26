@@ -88,6 +88,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         super.onStop();
         tv.watch(null);
+        tv.letGoOfKeys();
         tv.release();
         search(false);
         stopServing();

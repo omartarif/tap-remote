@@ -8,8 +8,11 @@ APPS = [app("stremio","Stremio","#6C4BD8",W,"com.stremio"), app("netflix","Netfl
         app("disney","Disney+","#1D4FA8",W,"com.disney.disneyplus"), app("prime","Prime Video","#1C7FA6",W,"com.amazon.amazonvideo"), app("spotify","Spotify","#2C8C57",W,"com.spotify")]
 MORE = [app("hbomax","HBO Max","#4A3A78",W,"com.wbd.stream"), app("plex","Plex","#E0A526",D,"com.plexapp"), app("kodi","Kodi","#2E86AB",W,"org.xbmc.kodi")]
 def st(**k):
-    d = dict(status="READY", tv="Living room TV", opening="", apps=APPS, more=MORE, on=True, app="com.google.android.apps.tv.launcherx", appLabel="", appIsReal=False, volume=30, muted=False, tile="ask", fullList=False, tvStamp=1, version="1.8"); d.update(k); return d
-MOCK = "window.calls=[];window.Native=new Proxy({},{get:(t,n)=>(...a)=>{calls.push([n,...a]);if(n==='tvApps')return window.tvList||'[]'}});"
+    d = dict(status="READY", tv="Living room TV", opening="", apps=APPS, more=MORE, on=True, app="com.google.android.apps.tv.launcherx", appLabel="", appIsReal=False, volume=30, muted=False, tile="ask", fullList=False, tvStamp=1, version="1.9"); d.update(k); return d
+# "pointer" counts the milliseconds a key was down, which is how far an on-screen pointer moves. How 3 is down and up at once.
+MOCK = """window.calls=[];window.pointer=0;window.since=0;window.Native=new Proxy({},{get:(t,n)=>(...a)=>{calls.push([n,...a]);
+if(n==='key'&&a[1]===1)since=performance.now();if(n==='key'&&a[1]===2&&since){pointer+=performance.now()-since;since=0}
+if(n==='tvApps')return window.tvList||'[]'}});"""
 fails = 0
 import base64, io
 from PIL import Image, ImageDraw
@@ -45,16 +48,23 @@ with sync_playwright() as p:
         bx = pg.locator("[data-key='22']").bounding_box(); x, y = bx["x"] + bx["width"] * .5, bx["y"] + bx["height"] * .5; calls()
         d = pg.locator(".dial").bounding_box(); cx, cy, r = d["x"] + d["width"]/2, d["y"] + d["height"]/2, d["width"]/2 * .72 / 1.0
         rr = pg.evaluate("document.querySelector('.dial').offsetWidth/2") * .8
-        for name, dx, dy, code in (("up", 0, -rr, 19), ("right", rr, 0, 22), ("down", 0, rr, 20), ("left", -rr, 0, 21), ("OK", 0, 0, 23)):
-            pg.mouse.click(cx + dx, cy + dy); c = calls(); ok(f"{name} sends key {code} once", [x for x in c if x[0] == "key"] == [["key", code, 3]], str(c))
-        pg.mouse.move(cx, cy); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up(); c = [x for x in calls() if x[0] == "key"]; ok("holding OK is a long press", c == [["key", 23, 1], ["key", 23, 2]], str(c))
-        pg.mouse.move(cx, cy + rr); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); n = len([x for x in calls() if x[0] == "key"]); pg.wait_for_timeout(300); ok("holding an arrow repeats, then stops", 3 <= n <= 6 and not calls(), str(n))
+        keys = lambda: [x for x in calls() if x[0] == "key"]
+        for name, dx, dy, code in (("up", 0, -rr, 19), ("right", rr, 0, 22), ("down", 0, rr, 20), ("left", -rr, 0, 21)):
+            pg.mouse.click(cx + dx, cy + dy, delay=60); c = keys(); ok(f"{name} goes down and comes up once", c == [["key", code, 1], ["key", code, 2]], str(c))
+        pg.mouse.click(cx, cy); c = keys(); ok("OK sends key 23 once", c == [["key", 23, 3]], str(c))
+        pg.mouse.move(cx, cy); pg.mouse.down(); pg.wait_for_timeout(600); pg.mouse.up(); c = keys(); ok("holding OK is a long press", c == [["key", 23, 1], ["key", 23, 2]], str(c))
+        # A pointer on the TV (Downloader, TV Bro) moves for as long as the key is down.
+        pg.evaluate("pointer=0"); pg.mouse.move(cx, cy + rr); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); c = keys(); pg.wait_for_timeout(300)
+        ok("holding an arrow moves a pointer on the TV", 700 <= pg.evaluate("pointer") <= 1100, str(pg.evaluate("pointer"))); ok("and holds the key, then lets go", c == [["key", 20, 1], ["key", 20, 2]] and not calls(), str(c))
+        pg.mouse.down(); pg.evaluate("window.dispatchEvent(new Event('blur'))"); c = keys(); pg.mouse.up(); ok("leaving the app lets go of the arrow, once", c == [["key", 20, 1], ["key", 20, 2]] and not keys(), str(c))
+        pg.mouse.down(); rend(status="NO_TV"); pg.mouse.up(); c = keys(); ok("so does the remote going away under the finger", c == [["key", 20, 1], ["key", 20, 2]], str(c)); pg.evaluate("choosing=false"); rend(app="com.stremio.one", appIsReal=True, appLabel="Stremio"); calls()
+        v = pg.locator("[data-key='24']").bounding_box(); pg.mouse.move(v["x"] + v["width"] / 2, v["y"] + v["height"] / 2); pg.mouse.down(); pg.wait_for_timeout(800); pg.mouse.up(); c = keys(); pg.wait_for_timeout(300); ok("holding volume repeats, then stops", 3 <= len(c) <= 6 and all(x == ["key", 24, 3] for x in c) and not calls(), str(c))
         pg.locator("[data-key='3']").evaluate("e=>e.click()"); ok("screen-reader click works", ["key", 3, 3] in calls())
         TV = [dict(package="com.stremio.one", name="Stremio", icon=ICON, id="stremio"), dict(package="org.smarttube.beta", name="SmartTube beta", icon=ICON, id="org.smarttube.beta"), dict(package="gr.ert.tv", name="ΕΡΤFLIX", icon=ICON, id="gr.ert.tv")]
         seen = lambda l: pg.evaluate("l=>{window.tvList=JSON.stringify(l)}", l)
         seen([dict(package="org.example.radio", name="", id="org.example.radio")])
         rend(); pg.click(".app.edit"); ok("apps the TV has shown are listed", "Example" in pg.inner_text("#tvList") or "Radio" in pg.inner_text("#tvList")); shot("6edit")
-        ok("version is shown", pg.inner_text("#version") == "Tap Remote 1.8")
+        ok("version is shown", pg.inner_text("#version") == "Tap Remote 1.9")
         calls(); pg.click("#tileGo"); ok("tile can be asked for", ["addTile"] in calls())
         pg.evaluate("tileByHand()"); ok("otherwise it explains how", pg.is_visible("#tileHand") and not pg.is_visible("#tileAsk")); pg.evaluate("noAsking=false")
         rend(tile="added"); ok("section goes away once added", not pg.is_visible("#tile"))

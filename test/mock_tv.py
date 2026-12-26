@@ -149,6 +149,11 @@ def remote(raw):
         if w == "remote_ping_response": S["pong"] = m.remote_ping_response.val1; continue
         if w == "remote_key_inject":
             kc = m.remote_key_inject.key_code; log.append(f"key:{kc}:{m.remote_key_inject.direction}")
+            how = m.remote_key_inject.direction
+            # A pointer, as in Downloader or TV Bro, starts with key down and stops with key up. SHORT is both at the same moment.
+            if 19 <= kc <= 22:
+                if how == 1: S.setdefault("down", {}).setdefault(kc, time.time())
+                elif how == 2 and kc in S.get("down", {}): S["moved"] = S.get("moved", 0) + int(1000 * (time.time() - S["down"].pop(kc)))
             if not S["on"] and (kc == 26 or (kc == 224 and S["wakeup_works"])): S["on"] = True; time.sleep(.1); start()
             elif kc == 67 and S["box"]:
                 with textlock: S["box"]["text"] = S["box"]["text"][:-1]

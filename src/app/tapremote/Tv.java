@@ -17,7 +17,9 @@ import java.io.File;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,6 +55,7 @@ final class Tv {
     private final ExecutorService work = Executors.newSingleThreadExecutor(); // connecting, pairing, opening apps
     private final ExecutorService keys = Executors.newSingleThreadExecutor(); // key presses, never held up by the above
     private final ExecutorService typing = Executors.newSingleThreadExecutor(); // waits for the TV after each edit
+    private final Set<Integer> down = Collections.synchronizedSet(new HashSet<Integer>()); // keys held on the TV
     private final AtomicReference<String> wanted = new AtomicReference<String>();
     private TextMirror mirror; // Only used on the typing thread, like the next one.
     private RemoteClient mirrorOf;
@@ -367,6 +370,9 @@ final class Tv {
     // ---- Controlling the TV ----
 
     void key(final int code, final int how) {
+        if (how == RemoteClient.HOLD) down.add(code);
+        // Already let go, for example because the app went to the background with a finger on the button.
+        if (how == RemoteClient.LET_GO && !down.remove(code)) return;
         keys.execute(new Runnable() {
             @Override public void run() {
                 RemoteClient c = client;
@@ -378,6 +384,11 @@ final class Tv {
                 }
             }
         });
+    }
+
+    /** Lets go of every key that is still held down on the TV. */
+    void letGoOfKeys() {
+        for (Integer code : down.toArray(new Integer[0])) key(code, RemoteClient.LET_GO);
     }
 
     /** Makes the TV's open text box hold this text. Edits that pile up while the TV is busy become one. */
