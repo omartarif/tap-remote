@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center">
+    <ImageView android:id="@+id/k0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:padding="3dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <ImageView android:id="@+id/k1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:padding="3dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <ImageView android:id="@+id/k2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:padding="3dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+    <ImageView android:id="@+id/k3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:padding="3dp" android:scaleType="fitCenter" android:contentDescription="@null" />
+</LinearLayout>

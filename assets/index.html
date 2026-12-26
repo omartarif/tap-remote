@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tap Remote</title>
+<style>
+@font-face { font-family: Commissioner; src: url(greek.woff2) format("woff2"); font-weight: 100 900; unicode-range: U+0370-03FF; }
+@font-face { font-family: Commissioner; src: url(latin.woff2) format("woff2"); font-weight: 100 900; unicode-range: U+0000-036F, U+2000-22FF; }
+:root {
+  --room: #1a2130; --key: #2a3447; --key-top: #334058; --press: #44536f;
+  --text: #f1f4f9; --soft: #a9b5c9; --live: #f4c95d; --warn: #ffb4a3;
+  font: 500 16px/1.4 Commissioner, Roboto, sans-serif; color: var(--text); background: var(--room);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { user-select: none; -webkit-user-select: none; background: var(--room); }
+button, input { font: inherit; color: inherit; border: 0; }
+button { background: none; padding: 0; touch-action: manipulation; }
+[data-key] { touch-action: none; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--live); outline-offset: 2px; }
+svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+[hidden] { display: none !important; }
+
+.page { min-height: 100%; max-width: 480px; margin: 0 auto; padding: 10px 16px 16px; display: flex; flex-direction: column; }
+
+/* Top line */
+.top { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-bottom: 10px; }
+.tv { flex: 1; min-width: 0; text-align: left; padding: 4px 0; }
+.tv b { display: block; font-weight: 650; font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv span { display: block; font-size: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.round { width: 48px; height: 48px; border-radius: 50%; background: var(--key); display: grid; place-items: center; flex: none; }
+.round:active, .side button:active, .play button:active { background: var(--press); }
+
+/* App keys: the reason this remote exists */
+.apps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.app {
+  grid-column: span 2; height: 62px; border-radius: 16px; position: relative; overflow: hidden; padding: 0 8px;
+  background: var(--c); color: var(--i); font-weight: 650; font-size: 16px; line-height: 1.15;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,.2), inset 0 -4px 0 rgba(0,0,0,.2); transition: transform .08s;
+}
+.app.big { grid-column: span 3; height: 96px; border-radius: 22px; font-size: 25px; font-weight: 700; letter-spacing: -.01em; }
+.app:active { transform: translateY(2px) scale(.985); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.1); }
+.app.now { box-shadow: 0 0 0 3px var(--room), 0 0 0 6px var(--live); }
+.app.opening::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 40%; border-radius: 3px; background: currentColor;
+  animation: slide 1s ease-in-out infinite alternate;
+}
+@keyframes slide { from { left: 0; } to { left: 60%; } }
+.app.edit { background: none; color: var(--soft); box-shadow: inset 0 0 0 2px var(--key-top); font-weight: 550; }
+
+/* Something to act on */
+.notice { background: var(--key); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; display: flex; gap: 12px; align-items: center; font-size: 15px; }
+.notice p { flex: 1; }
+.pill { background: var(--text); color: var(--room); font-weight: 650; border-radius: 12px; padding: 0 16px; min-height: 44px; flex: none; }
+.pill:active { background: var(--soft); }
+.pill:disabled { opacity: .45; }
+
+/* The familiar part of a remote */
+.pad { flex: 1; display: grid; grid-template-columns: 60px 1fr 60px; gap: 14px; align-items: center; padding: 18px 0 14px; min-height: 230px; }
+.side { display: flex; flex-direction: column; gap: 14px; }
+.side button { width: 60px; height: 72px; border-radius: 20px; background: var(--key); display: grid; place-items: center; }
+.rocker { background: var(--key); border-radius: 20px; display: flex; flex-direction: column; align-items: center; }
+.rocker button { background: none; height: 68px; }
+.rocker span { font-size: 14px; color: var(--soft); min-height: 20px; font-variant-numeric: tabular-nums; }
+.dial { justify-self: center; width: min(100%, 230px, 36vh); min-width: 176px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; transform: rotate(45deg); display: grid; grid-template: 1fr 1fr / 1fr 1fr; background: var(--key); position: relative; }
+.dial button { display: grid; place-items: center; }
+.dial button:active { background: var(--press); }
+.dial svg { transform: rotate(-45deg); }
+.dial .ok { position: absolute; inset: 29%; border-radius: 50%; background: var(--key-top); font-weight: 700; font-size: 19px; box-shadow: 0 0 0 6px var(--room); }
+.dial .ok span { transform: rotate(-45deg); }
+.play { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 10px; }
+.play button { height: 56px; border-radius: 18px; background: var(--key); display: grid; place-items: center; }
+.off .pad, .off .play, .off .round { opacity: .4; }
+
+/* Typing: the bar sits on the phone's keyboard, with the arrows still in reach above it */
+.typebar { position: fixed; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; background: #212a3b; border-radius: 22px 22px 0 0; padding: 12px 16px 14px; z-index: 1; }
+.typebar .line { margin-top: 8px; }
+.typebar .hint { display: flex; align-items: center; gap: 12px; }
+.typebar .hint p { flex: 1; }
+.typebar .hint .round { border-radius: 14px; width: 50px; height: 44px; }
+.typebar .line .round { width: 50px; height: 54px; }
+.typing .apps, .typing .play, .typing .notice { display: none; }
+.typing.page { padding-bottom: 116px; }
+
+/* Sheets */
+.shade { position: fixed; inset: 0; background: rgba(8,12,20,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 2; }
+.sheet { width: 100%; max-width: 480px; max-height: 88%; overflow-y: auto; background: #212a3b; border-radius: 26px 26px 0 0; padding: 20px 16px 24px; }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 19px; font-weight: 650; }
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.head .pill { background: none; color: var(--text); padding: 0 6px; }
+.row { display: flex; align-items: center; min-height: 54px; gap: 2px; }
+.row i { width: 22px; height: 22px; border-radius: 7px; background: var(--c); margin-right: 12px; flex: none; }
+.row b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row button.ic { width: 44px; height: 48px; display: grid; place-items: center; color: var(--soft); border-radius: 12px; }
+.row button.ic:active { background: var(--press); }
+.row button.ic:disabled { opacity: .25; }
+.row svg { width: 22px; height: 22px; }
+.sheet h2 { margin: 20px 0 4px; }
+.sub { color: var(--soft); font-size: 15px; }
+input { width: 100%; min-height: 54px; background: var(--room); border-radius: 14px; padding: 0 16px; user-select: text; -webkit-user-select: text; font-size: 18px; }
+input::placeholder { color: #8492aa; }
+.line { display: flex; gap: 10px; margin-top: 12px; }
+.line .pill { min-height: 54px; }
+.line .round { border-radius: 14px; width: 54px; height: 54px; }
+
+.row img { width: 34px; height: 34px; border-radius: 9px; margin-right: 12px; flex: none; }
+ol { list-style: none; padding: 0; margin: 18px 0; counter-reset: n; display: grid; gap: 18px; }
+li { counter-increment: n; position: relative; padding-left: 42px; }
+li::before { content: counter(n); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--press); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+.pill.soft { background: var(--key-top); color: var(--text); margin-top: 10px; }
+.pill.soft:active { background: var(--press); }
+.pill.wide { width: 100%; min-height: 54px; font-size: 17px; }
+.addr { font-weight: 650; font-size: 19px; margin-top: 6px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#helpState { margin-top: 10px; }
+
+/* Colors */
+.row .dot { width: 44px; height: 48px; margin: 0 6px 0 -8px; display: grid; place-items: center; flex: none; }
+.row .dot i { width: 28px; height: 28px; border-radius: 9px; margin: 0; box-shadow: 0 0 0 2px #212a3b, 0 0 0 4px var(--key-top); }
+#colorShow { display: grid; place-items: center; margin: 10px 0 18px; }
+#colorShow:active { transform: none; }
+.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.swatches button { height: 44px; border-radius: 13px; background: var(--c); }
+.swatches button.on { box-shadow: 0 0 0 3px #212a3b, 0 0 0 6px var(--live); }
+.slide { display: block; margin-top: 18px; font-weight: 600; }
+input[type=range] { -webkit-appearance: none; appearance: none; display: block; min-height: 44px; padding: 0; margin-top: 2px; background: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 18px; border-radius: 9px; background: var(--track); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -7px; border-radius: 50%; background: var(--c); border: 4px solid var(--text); }
+
+/* Choosing a TV */
+.setup { min-height: 100%; max-width: 480px; margin: 0 auto; padding: 40px 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.setup .sub { font-size: 16px; }
+.pick { width: 100%; text-align: left; min-height: 68px; border-radius: 18px; background: var(--key); padding: 0 18px; display: flex; align-items: center; gap: 14px; font-size: 18px; font-weight: 650; }
+.pick:active { background: var(--press); }
+.code { text-transform: uppercase; text-align: center; font-size: 34px; font-weight: 700; letter-spacing: .28em; min-height: 78px; background: var(--key); padding-left: calc(16px + .28em); }
+.err { color: var(--warn); font-size: 15px; min-height: 21px; }
+.quiet { color: var(--soft); text-align: left; min-height: 48px; font-weight: 550; text-decoration: underline; text-underline-offset: 4px; }
+.look { display: flex; align-items: center; gap: 12px; color: var(--soft); }
+.look::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--live); animation: glow 1.1s ease-in-out infinite alternate; }
+@keyframes glow { to { opacity: .25; } }
+
+.toast { position: fixed; left: 16px; right: 16px; bottom: 24px; max-width: 448px; margin: 0 auto; background: var(--text); color: var(--room); border-radius: 16px; padding: 14px 18px; font-size: 15px; z-index: 3; }
+@media (prefers-reduced-motion: reduce) { .app.opening::after { animation: none; width: 100%; } .look::before { animation: none; } .app { transition: none; } }
+</style>
+</head>
+<body>
+<main class="page" id="remote" hidden>
+  <div class="top">
+    <button class="tv" id="tv"><b id="tvName"></b><span id="tvState" role="status"></span></button>
+    <button class="round" id="type" aria-label="Type on the TV"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14h8"/></svg></button>
+    <button class="round" data-key="26" aria-label="Turn the TV on or off"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.6 6.8a7.8 7.8 0 1 0 10.8 0"/></svg></button>
+  </div>
+  <div class="notice" id="notice" hidden><p id="noticeText"></p><button class="pill" id="noticeDo"></button></div>
+  <div class="apps" id="apps"></div>
+  <div class="pad">
+    <div class="side">
+      <button data-key="4" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4.5 10H15a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button data-key="3" aria-label="Home"><svg viewBox="0 0 24 24"><path d="m3.5 11.5 8.5-8 8.5 8M6 9.5V20h12V9.5"/></svg></button>
+    </div>
+    <div class="dial">
+      <button data-key="19" data-repeat aria-label="Up"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
+      <button data-key="22" data-repeat aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button data-key="21" data-repeat aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button data-key="20" data-repeat aria-label="Down"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button class="ok" data-key="23" data-hold aria-label="OK"><span>OK</span></button>
+    </div>
+    <div class="side">
+      <div class="rocker">
+        <button data-key="24" data-repeat aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <span id="volume" aria-label="Volume"></span>
+        <button data-key="25" data-repeat aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="play">
+    <button data-key="89" data-repeat aria-label="Rewind"><svg viewBox="0 0 24 24"><path d="m11 6-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+    <button data-key="85" aria-label="Play or pause"><svg viewBox="0 0 24 24" style="width:34px"><path d="m3 6 9 6-9 6zM16.5 6v12M21 6v12"/></svg></button>
+    <button data-key="90" data-repeat aria-label="Fast forward"><svg viewBox="0 0 24 24"><path d="m4 6 7 6-7 6zM13 6l7 6-7 6z"/></svg></button>
+  </div>
+</main>
+
+<main class="setup" id="setup" hidden>
+  <div id="stepPick">
+    <h1>Which TV is yours?</h1>
+    <p class="sub" style="margin:8px 0 18px">Turn the TV on. The phone and the Chromecast need to be on the same Wi-Fi.</p>
+    <div id="found" style="display:grid;gap:10px"></div>
+    <p class="look" style="margin:18px 0 10px">Looking on your Wi-Fi</p>
+    <button class="quiet" id="byHand">My TV is not in the list</button>
+    <div id="hand" hidden>
+      <p class="sub">On the TV, open Settings, then Network, and choose your Wi-Fi. Type the IP address shown there.</p>
+      <div class="line"><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="IP address of the TV"><button class="pill" id="ipGo">Connect</button></div>
+    </div>
+    <p class="err" id="pickErr" role="alert" style="margin-top:10px"></p>
+    <button class="quiet" id="keep" hidden>Go back to the remote</button>
+  </div>
+  <div id="stepWait" hidden><h1 id="waitTitle"></h1><p class="look" style="margin-top:18px">Asking the TV for a code</p></div>
+  <div id="stepCode" hidden>
+    <h1>Type the code from the TV</h1>
+    <p class="sub" style="margin:8px 0 18px">Six letters and numbers. You only do this once.</p>
+    <input class="code" id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Code shown on the TV">
+    <p class="err" id="codeErr" role="alert" style="margin-top:10px"></p>
+    <button class="quiet" id="codeBack">Choose another TV</button>
+  </div>
+</main>
+
+<div class="shade" id="editShade" hidden><div class="sheet" role="dialog" aria-label="Edit app buttons">
+  <div class="head"><h1>App buttons</h1><button class="pill" id="editDone">Done</button></div>
+  <p class="sub">The first two are the large ones. Tap a color to change it. The house icon puts a button on your phone's home screen.</p>
+  <div id="editList" style="margin-top:8px"></div>
+  <div id="tile">
+    <h2>Open from Quick Settings</h2>
+    <div class="row" id="tileAsk" style="gap:14px"><p class="sub" style="flex:1">Add a tile that opens this remote when you swipe down.</p><button class="pill" id="tileGo">Add tile</button></div>
+    <p class="sub" id="tileHand">Swipe down twice from the top of the screen, tap the pencil, and drag Tap Remote in with the other tiles.</p>
+  </div>
+  <h2>Apps on your TV</h2>
+  <div class="row" style="gap:14px" id="listAsk"><p class="sub" style="flex:1" id="listNote"></p><button class="pill" id="listGo"></button></div>
+  <div id="tvList"></div>
+  <h2>Add an app by hand</h2>
+  <p class="sub">Share the app's page from the Play Store on your phone to Tap Remote, or paste its link here.</p>
+  <input id="handWhat" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Play Store link" aria-label="Play Store link, package name or app link" style="margin-top:10px">
+  <div class="line" id="handLine" hidden><input id="handName" maxlength="24" autocomplete="off" placeholder="Name" aria-label="Name on the button"><button class="pill" id="handGo">Add</button></div>
+  <p class="err" id="handErr" role="alert" style="margin-top:8px"></p>
+  <h2 id="moreHead">More apps</h2>
+  <div id="moreList"></div>
+  <p class="sub" id="version" style="margin-top:18px;font-size:14px"></p>
+</div></div>
+
+<div class="shade" id="helpShade" hidden><div class="sheet" role="dialog" aria-label="Get the full list of apps">
+  <div class="head"><h1>Install on the TV too</h1><button class="pill" id="helpDone">Close</button></div>
+  <p class="sub">The TV only shows its list of apps to an app that runs on it. With Tap Remote there as well, you get the full list, and every button opens its app directly.</p>
+  <ol>
+    <li><p>On the TV, open <b>Downloader</b>. If it is not there, install it first.</p><button class="pill soft" id="helpStore">Show it in the TV's Play Store</button></li>
+    <li><p>Select its address box and send it this address:</p><p class="addr" id="helpAddr"></p><button class="pill soft" id="helpType">Type it on the TV</button></li>
+    <li><p>Choose Go, then Install. If the TV does not allow it yet, it shows the setting to turn on for Downloader.</p><p class="look" id="helpState" role="status"></p></li>
+  </ol>
+  <button class="pill wide" id="helpRead">Read the apps from the TV</button>
+</div></div>
+
+<div class="shade" id="colorShade" hidden><div class="sheet" role="dialog" aria-label="Choose a color">
+  <div class="head"><h1>Button color</h1><button class="pill" id="colorDone">Done</button></div>
+  <div class="app big" id="colorShow"></div>
+  <div class="swatches" id="swatches" role="group" aria-label="Ready-made colors"></div>
+  <label class="slide">Color<input type="range" id="hue" min="0" max="359"></label>
+  <label class="slide">Brightness<input type="range" id="bright" min="16" max="92"></label>
+  <button class="pill soft wide" id="colorAuto"></button>
+</div></div>
+
+<div class="typebar" id="typeBar" role="dialog" aria-label="Type on the TV" hidden>
+  <div class="hint"><p class="sub" id="typeHint"></p><button class="round" id="typeBack" data-key="67" data-repeat aria-label="Delete the last letter on the TV"><svg viewBox="0 0 24 24"><path d="M8.5 5H21v14H8.5L2.5 12zM12 9.5l5 5M17 9.5l-5 5"/></svg></button></div>
+  <div class="line">
+    <input id="text" autocomplete="off" aria-label="Text on the TV" enterkeyhint="search">
+    <button class="pill" id="textGo">Type</button>
+    <button class="round" id="typeEnter" aria-label="Press Enter on the TV"><svg viewBox="0 0 24 24"><path d="M20 5v8H5M9 9l-4 4 4 4"/></svg></button>
+    <button class="round" id="typeDone" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script>
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var S = null, choosing = false, picked = null, toastTimer = 0;
+var ICON = {
+  check: "m5 12.5 4.5 4.5L19 7.5", up: "m6 14 6-6 6 6", down: "m6 10 6 6 6-6", remove: "M6 6l12 12M18 6 6 18",
+  phone: "m3.5 11.5 8.5-8 8.5 8M6 9.5V20h12V9.5M12 12v5M9.5 14.5h5", add: "M12 5v14M5 12h14"
+};
+
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function iconButton(icon, label, act, disabled) {
+  var b = el("button", "ic");
+  b.setAttribute("aria-label", label);
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + ICON[icon] + '"/></svg>';
+  b.disabled = !!disabled;
+  b.onclick = act;
+  return b;
+}
+function say(text) {
+  $("toast").textContent = text;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { $("toast").hidden = true; }, 5000);
+}
+
+// ---- Drawing what the phone tells us ----
+
+/** The button for the app that is open on the TV: its own if it has one, else the first that opens it. */
+function isNow(a) {
+  if (S.status !== "READY" || !S.on || !S.app) return false;
+  function opens(b) { return b.packages.some(function (p) { return S.app === p || S.app.indexOf(p + ".") === 0; }); }
+  var own = S.apps.filter(function (b) { return b.id === S.app; })[0] || S.apps.filter(opens)[0];
+  return !!own && own.id === a.id;
+}
+function render(state) {
+  S = state;
+  if (S.status === "NO_TV" && !choosing) startSetup();
+  $("setup").hidden = !choosing;
+  $("remote").hidden = choosing;
+  if (choosing) return;
+
+  var ready = S.status === "READY";
+  $("remote").classList.toggle("off", !ready);
+  $("tvName").textContent = S.tv;
+  $("tvState").textContent = S.status === "CONNECTING" ? "Connecting" : S.status === "OFFLINE" ? "Not reachable"
+    : S.status === "UNPAIRED" ? "Needs pairing" : !S.on ? "Off. An app button turns it on." : S.appIsReal ? "Showing " + nameOfOpenApp() : "Connected";
+  $("volume").textContent = S.volume == null ? "" : S.muted ? "Mute" : S.volume;
+
+  var notice = S.status === "OFFLINE" ? ["The TV does not answer. Check that it has power and is on the same Wi-Fi as this phone.", "Try again"]
+    : S.status === "UNPAIRED" ? ["The TV does not recognize this phone.", "Pair again"] : null;
+  $("notice").hidden = !notice;
+  if (notice) { $("noticeText").textContent = notice[0]; $("noticeDo").textContent = notice[1]; }
+
+  drawApps();
+  if (!$("editShade").hidden) renderEdit();
+  colorArrived();
+  followTv();
+}
+// The buttons are only rebuilt when the list changes, so that news from the TV never swallows a tap.
+var drawn = "";
+function drawApps() {
+  var box = $("apps"), list = JSON.stringify(S.apps);
+  if (list !== drawn) {
+    drawn = list;
+    box.textContent = "";
+    S.apps.forEach(function (a, i) {
+      var b = el("button", "app" + (i < 2 ? " big" : ""), a.name);
+      b.style.setProperty("--c", a.color);
+      b.style.setProperty("--i", a.ink);
+      b.onclick = function () { Native.tick(); Native.open(a.id); };
+      box.appendChild(b);
+    });
+    var edit = el("button", "app edit", S.apps.length ? "Edit" : "Add apps");
+    edit.onclick = openEdit;
+    box.appendChild(edit);
+  }
+  S.apps.forEach(function (a, i) {
+    var b = box.children[i], opening = S.opening === a.id, now = isNow(a) && !opening;
+    b.classList.toggle("opening", opening);
+    b.classList.toggle("now", now);
+    b.setAttribute("aria-label", a.name + (opening ? ", opening" : now ? ", open on the TV" : ""));
+  });
+}
+function nameOfOpenApp() {
+  for (var i = 0; i < S.apps.length; i++) if (isNow(S.apps[i])) return S.apps[i].name;
+  return niceName(S.app);
+}
+function niceName(pkg) {
+  if (/smarttube/.test(pkg)) return "SmartTube";
+  var skip = /^(com|org|net|tv|gr|eu|io|app|android|androidtv|google|stable|beta|mobile|player|one)$/;
+  var parts = pkg.split(".").filter(function (p) { return !skip.test(p); });
+  var w = parts[0] || pkg;
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+// ---- Remote keys: act on touch, repeat while held ----
+
+document.querySelectorAll("[data-key]").forEach(function (b) {
+  var code = +b.dataset.key, wait = 0, repeat = 0, held = false, down = false, touched = false;
+  function press(how) { Native.key(code, how || 3); }
+  b.addEventListener("pointerdown", function (e) {
+    if (e.button) return;
+    down = touched = true; held = false;
+    Native.tick();
+    if ("hold" in b.dataset) { wait = setTimeout(function () { held = true; press(1); }, 450); return; }
+    press();
+    if ("repeat" in b.dataset) wait = setTimeout(function () { repeat = setInterval(press, 120); }, 380);
+  });
+  function up(e) {
+    if (!down) return;
+    down = false;
+    clearTimeout(wait); clearInterval(repeat);
+    if ("hold" in b.dataset) { if (held) press(2); else if (e.type === "pointerup") press(); }
+  }
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) { b.addEventListener(t, up); });
+  // Screen readers and keyboards click without touching.
+  b.addEventListener("click", function () { if (!touched) press(); touched = false; });
+  b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+});
+
+// ---- Choosing and pairing a TV ----
+
+function step(id) {
+  ["stepPick", "stepWait", "stepCode"].forEach(function (s) { $(s).hidden = s !== id; });
+}
+function startSetup() {
+  if (typing) closeTyping();
+  choosing = true; picked = null;
+  $("setup").hidden = false; $("remote").hidden = true;
+  $("found").textContent = ""; foundNames = {}; $("pickErr").textContent = "";
+  $("keep").hidden = !S || S.status === "NO_TV";
+  step("stepPick");
+  Native.search(true);
+}
+function endSetup() {
+  choosing = false;
+  Native.cancelPairing();
+  Native.search(false);
+  Native.reconnect();
+  if (S) render(S);
+}
+/** Back from another app, for example after looking something up: carry on searching. */
+function resumed() {
+  if (choosing) Native.search(true);
+  if (serving) Native.serve();
+}
+var foundNames = {};
+function found(tv) {
+  if (!choosing || foundNames[tv.name]) return;
+  foundNames[tv.name] = true;
+  var b = el("button", "pick", tv.name);
+  b.onclick = function () { pick(tv.name, tv.host); };
+  $("found").appendChild(b);
+}
+function pick(name, host) {
+  picked = { name: name, host: host };
+  $("waitTitle").textContent = name;
+  $("pickErr").textContent = "";
+  step("stepWait");
+  Native.pair(host);
+}
+function codeShown(error) {
+  if (!choosing || !picked) return;
+  if (error) { step("stepPick"); $("pickErr").textContent = error; return; }
+  $("code").value = ""; $("codeErr").textContent = "";
+  step("stepCode");
+  $("code").focus();
+}
+function codeChecked(error) {
+  if (!choosing) return;
+  $("code").disabled = false;
+  if (error) { $("codeErr").textContent = error; $("code").select(); $("code").focus(); return; }
+  choosing = false;
+  S.status = "CONNECTING"; S.tv = picked.name;
+  Native.search(false);
+  $("code").blur();
+  render(S);
+}
+// The text is never rewritten while typing, because that makes some phone keyboards repeat letters.
+$("code").addEventListener("input", function () {
+  var typed = this.value.trim().toUpperCase(), good = /^[0-9A-F]*$/.test(typed);
+  $("codeErr").textContent = good ? "" : "The code only uses 0 to 9 and A to F.";
+  if (good && typed.length === 6) { this.disabled = true; Native.code(picked.host, picked.name, typed); }
+});
+$("codeBack").onclick = function () { Native.cancelPairing(); startSetup(); };
+$("byHand").onclick = function () { $("hand").hidden = false; $("ip").focus(); };
+$("ipGo").onclick = function () {
+  var v = $("ip").value.trim().replace(/,/g, ".");
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v)) { $("pickErr").textContent = "An IP address looks like 192.168.1.20."; return; }
+  pick("TV", v);
+};
+$("keep").onclick = endSetup;
+$("tv").onclick = function () { startSetup(); };
+$("noticeDo").onclick = function () { if (S.status === "UNPAIRED") startSetup(); else Native.reconnect(); };
+
+// ---- Editing the app buttons ----
+
+function ids() { return S.apps.map(function (a) { return a.id; }); }
+function choose(l) { Native.choose(JSON.stringify(l)); }
+function openEdit() { drawnEdit = ""; $("editShade").hidden = false; renderEdit(); }
+/** The phone could not offer the tile itself, so show how to add it. */
+var noAsking = false;
+function tileByHand() { noAsking = true; renderEdit(); }
+$("tileGo").onclick = function () { Native.addTile(); };
+var drawnEdit = "";
+function renderEdit() {
+  var state = JSON.stringify([S.apps, S.more, S.tvStamp, S.fullList, S.tile, noAsking, asking]);
+  if (state === drawnEdit) return;
+  drawnEdit = state;
+  var list = $("editList"), more = $("moreList");
+  list.textContent = ""; more.textContent = "";
+  function row(a) {
+    var r = el("div", "row"), dot = el("button", "dot");
+    dot.appendChild(el("i"));
+    dot.style.setProperty("--c", a.color);
+    dot.setAttribute("aria-label", "Color of " + a.name);
+    dot.onclick = function () { openColor(a.id); };
+    r.appendChild(dot);
+    r.appendChild(el("b", "", a.name));
+    return r;
+  }
+  function move(i, by) {
+    var l = ids(), x = l.splice(i, 1)[0];
+    l.splice(i + by, 0, x);
+    choose(l);
+  }
+  S.apps.forEach(function (a, i) {
+    var r = row(a);
+    r.appendChild(iconButton("phone", "Put " + a.name + " on the home screen", function () { Native.pin(a.id); }));
+    r.appendChild(iconButton("up", "Move " + a.name + " up", function () { move(i, -1); }, i === 0));
+    r.appendChild(iconButton("down", "Move " + a.name + " down", function () { move(i, 1); }, i === S.apps.length - 1));
+    r.appendChild(iconButton("remove", "Remove " + a.name, function () { var l = ids(); l.splice(i, 1); choose(l); }));
+    list.appendChild(r);
+  });
+  S.more.forEach(function (a) {
+    var r = row(a);
+    r.appendChild(iconButton("add", "Add " + a.name, function () { choose(ids().concat(a.id)); }));
+    more.appendChild(r);
+  });
+  var byHand = S.tile === "byHand" || noAsking;
+  $("tile").hidden = S.tile === "added"; $("tileAsk").hidden = byHand; $("tileHand").hidden = !byHand;
+  $("moreHead").hidden = !S.more.length; $("moreHead").textContent = S.fullList ? "Not on your TV" : "More apps";
+  $("version").textContent = "Tap Remote " + S.version;
+  if (stamp !== S.tvStamp) { stamp = S.tvStamp; tvApps = JSON.parse(Native.tvApps() || "[]"); }
+  // Apps that have a button are in the list at the top, and only there.
+  var on = ids(), left = tvApps.filter(function (a) { return on.indexOf(a.id) < 0; });
+  $("listNote").textContent = !tvApps.length ? "Apps show up here once the TV has opened them."
+    : !left.length ? (S.fullList ? "Every app on the TV has a button." : "Everything the TV has shown so far has a button.")
+    : S.fullList ? "Tap an app to give it a button." : "These are the ones the TV has shown so far. Tap one to give it a button.";
+  $("listGo").textContent = asking ? "Asking" : S.fullList ? "Refresh" : "Show all";
+  $("listGo").disabled = asking;
+  var box = $("tvList"), sheet = box.closest(".sheet");
+  box.textContent = "";
+  left.forEach(function (a) {
+    var name = a.name || niceName(a.package), r = el("div", "row"), pic;
+    if (a.icon) { pic = el("img"); pic.alt = ""; pic.src = "data:image/png;base64," + a.icon; }
+    else { pic = el("i"); pic.style.setProperty("--c", "var(--press)"); }
+    r.appendChild(pic);
+    r.appendChild(el("b", "", name));
+    r.appendChild(iconButton("add", "Add " + name, null));
+    r.onclick = function () { // The whole row works, the icon included.
+      listTop = box.getBoundingClientRect().top;
+      Native.addTvApp(a.package, name);
+    };
+    box.appendChild(r);
+  });
+  // The new button makes the list at the top one row longer. Scroll along, so that the next app is under the finger.
+  if (listTop !== null) { sheet.scrollTop += box.getBoundingClientRect().top - listTop; listTop = null; }
+}
+var listTop = null;
+
+// ---- Adding an app by hand ----
+
+/** Finds a Play Store package, a package name or an app link in what was typed or shared. */
+function appIn(text) {
+  text = text.trim();
+  var store = /play\.google\.com\/store\/apps\/details\S*?[?&]id=([\w.]+)/i.exec(text) || /^market:\/\/\S*?[?&]id=([\w.]+)/i.exec(text);
+  if (store) return store[1];
+  if (/^[a-z]\w*(\.\w+){1,}$/i.test(text) || /^[a-z][a-z0-9+.-]*:\/\/\S*$/i.test(text)) return text;
+  return "";
+}
+function handChanged(name) {
+  var text = $("handWhat").value, found = appIn(text);
+  $("handLine").hidden = !found;
+  $("handErr").textContent = text.trim() && !found ? "Paste a Play Store link, a package name such as org.xbmc.kodi, or a link that opens the app." : "";
+  if (found && (name || !$("handName").value || $("handName").value === guessed)) $("handName").value = guessed = name || (found.indexOf("://") > 0 ? niceName(found.split("://")[0]) : niceName(found));
+}
+var guessed = "";
+$("handWhat").addEventListener("input", function () { handChanged(""); });
+$("handGo").onclick = function () {
+  var found = appIn($("handWhat").value), name = $("handName").value.trim();
+  if (!found || !name) return;
+  Native.addByHand(found, name);
+  $("handWhat").value = $("handName").value = guessed = "";
+  $("handName").blur();
+  handChanged("");
+  say(name + " has a button now." + (found.indexOf("://") > 0 || S.fullList ? "" : " The first time, you press Open on the TV yourself."));
+};
+/** Something shared from another app. The Play Store puts the app's name in the title or in quotes. */
+function shared(s) {
+  if (choosing) return;
+  openEdit();
+  var quoted = /["“«]([^"”»]{1,40})["”»]/.exec(s.text), link = /\S+:\/\/\S+/.exec(s.text);
+  $("handWhat").value = link ? link[0] : s.text.trim();
+  handChanged(((quoted && quoted[1]) || s.title.replace(/^.*?:\s*/, "")).slice(0, 24).trim());
+  $("handWhat").scrollIntoView({ block: "center" });
+}
+
+// ---- Button colors ----
+
+var COLORS = ["#B4232C", "#C4472B", "#D9822B", "#E3B02F", "#7FA33A", "#2C8C57", "#1F8A8A", "#1C7FA6", "#1D4FA8", "#4B4FC4", "#6C4BD8", "#93439E", "#B83C74", "#8A5A44", "#545D6B", "#3A4457", "#C9D1DC", "#EDEFF3"];
+var colorId = "";
+function light(hex) {
+  var v = [1, 3, 5].map(function (i) { var c = parseInt(hex.substr(i, 2), 16) / 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); });
+  return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+}
+/** The same choice the phone side makes: whichever of white and near-black reads better. */
+function ink(hex) { var l = light(hex) + .05; return 1.05 / l >= l / (light("#161B26") + .05) ? "#FFFFFF" : "#161B26"; }
+function fromHsl(h, s, l) {
+  var a = s * Math.min(l, 1 - l);
+  return "#" + [0, 8, 4].map(function (n) { var k = (n + h / 30) % 12; return ("0" + Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16)).slice(-2); }).join("").toUpperCase();
+}
+function toHsl(hex) {
+  var c = [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }), max = Math.max.apply(0, c), min = Math.min.apply(0, c), d = max - min, h = 0;
+  if (d) h = max === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : max === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+  return [Math.round(h * 60) % 360, Math.round((max + min) * 50)];
+}
+function openColor(id) {
+  colorId = id;
+  $("colorShade").hidden = false;
+  var a = appById(id), now = toHsl(a.color);
+  $("hue").value = now[0]; $("bright").value = now[1];
+  $("colorShow").textContent = a.name;
+  showColor(a.color);
+}
+function appById(id) { return S.apps.concat(S.more).filter(function (a) { return a.id === id; })[0]; }
+function showColor(hex) {
+  var a = appById(colorId);
+  $("colorShow").style.setProperty("--c", hex); $("colorShow").style.setProperty("--i", ink(hex));
+  $("hue").style.setProperty("--c", hex); $("bright").style.setProperty("--c", hex);
+  $("bright").style.setProperty("--track", "linear-gradient(90deg," + [16, 54, 92].map(function (l) { return fromHsl(+$("hue").value, .58, l / 100); }) + ")");
+  Array.prototype.forEach.call($("swatches").children, function (b, i) { b.classList.toggle("on", COLORS[i] === hex); });
+  $("colorAuto").textContent = a.fromIcon ? "Use the color of the icon" : "Use the original color";
+  $("colorAuto").disabled = !a.picked;
+}
+function pickColor(hex) { showColor(hex); Native.color(colorId, hex); }
+function slid() { return fromHsl(+$("hue").value, .58, $("bright").value / 100); }
+["hue", "bright"].forEach(function (id) {
+  $(id).addEventListener("input", function () { showColor(slid()); });
+  $(id).addEventListener("change", function () { pickColor(slid()); });
+});
+$("hue").style.setProperty("--track", "linear-gradient(90deg," + [0, 60, 120, 180, 240, 300, 359].map(function (h) { return fromHsl(h, .58, .5); }) + ")");
+COLORS.forEach(function (c) {
+  var b = el("button");
+  b.style.setProperty("--c", c);
+  b.setAttribute("aria-label", "Color " + c);
+  b.onclick = function () { var h = toHsl(c); $("hue").value = h[0]; $("bright").value = h[1]; pickColor(c); };
+  $("swatches").appendChild(b);
+});
+$("colorAuto").onclick = function () { autoPending = true; Native.color(colorId, ""); };
+$("colorDone").onclick = function () { $("colorShade").hidden = true; };
+/** Back to automatic: the phone side answers with the color, and the sheet follows. */
+var autoPending = false;
+function colorArrived() {
+  if ($("colorShade").hidden) return;
+  var a = appById(colorId);
+  if (!a) { $("colorShade").hidden = true; return; }
+  if (autoPending) { autoPending = false; openColor(colorId); }
+  $("colorAuto").disabled = !a.picked;
+}
+
+// ---- Reading the list of apps from the TV ----
+
+var tvApps = [], stamp = -1, asking = false, serving = "";
+function ask() { asking = true; $("helpRead").disabled = true; $("helpRead").textContent = "Asking the TV"; renderEdit(); Native.readApps(); }
+function listed(count, error) {
+  asking = false;
+  $("helpRead").disabled = false; $("helpRead").textContent = "Read the apps from the TV";
+  if (!$("editShade").hidden) renderEdit();
+  if (error) { say(error); return; }
+  if (count >= 0) { $("helpShade").hidden = true; say("Found " + count + " apps on the TV."); return; }
+  if (!$("helpShade").hidden) { say("The TV did not answer yet. Finish installing Tap Remote there, then try again."); return; }
+  $("helpShade").hidden = false;
+  $("helpState").textContent = "Waiting for the TV";
+  Native.serve();
+}
+function servingAt(address) {
+  serving = address || "";
+  $("helpAddr").textContent = address || "This phone is not on Wi-Fi.";
+  $("helpType").disabled = !address;
+}
+function sent(finished) { $("helpState").textContent = finished ? "The TV has the file. Install it there." : "Sending it to the TV"; }
+$("listGo").onclick = ask;
+$("helpRead").onclick = ask;
+$("helpStore").onclick = function () { Native.showDownloader(); };
+$("helpType").onclick = function () { Native.tick(); Native.type(serving); };
+$("helpDone").onclick = function () { $("helpShade").hidden = true; };
+$("editDone").onclick = function () { $("editShade").hidden = true; };
+
+// ---- Typing: the box here follows the one on the TV, and the other way round ----
+
+var typing = false, live = false, openedFor = null, dismissed = null, lastTyped = 0, closing = 0, catchUp = 0;
+/** Opens and closes the typing bar along with the TV's keyboard. Called with every news from the TV. */
+function followTv() {
+  var box = S.status === "READY" && S.box || null;
+  if (!box) {
+    dismissed = null;
+    // Moving between two boxes looks like closing for a moment, so wait before believing it.
+    if (typing && live && !closing) closing = setTimeout(function () { closing = 0; if (!S.box) closeTyping(); }, 400);
+    return;
+  }
+  clearTimeout(closing); closing = 0;
+  if (!typing) {
+    // Not on top of another screen, such as the one with the address for Downloader.
+    var busy = choosing || ["editShade", "helpShade", "colorShade"].some(function (id) { return !$(id).hidden; });
+    if (dismissed !== box.id && !busy) openTyping();
+    return;
+  }
+  if (!live || openedFor !== box.id) { adopt(box); return; }
+  if (box.text === $("text").value) return;
+  // The TV is behind while the person types. Only take over its text once things are quiet.
+  clearTimeout(catchUp);
+  catchUp = setTimeout(function () {
+    if (typing && live && S.box && S.box.id === openedFor && S.box.text !== $("text").value && !isDots(S.box)) $("text").value = S.box.text;
+  }, Math.max(0, lastTyped + 1500 - Date.now()));
+}
+function isDots(box) { return box.secret && /^[\u2022*]+$/.test(box.text); }
+/** Takes over the TV's text box, or none: then the text goes over when "Type" is tapped. */
+function adopt(box) {
+  var early = box && !live && !box.text ? $("text").value : ""; // Typed before the box on the TV was open.
+  live = !!box; openedFor = box ? box.id : null; lastTyped = 0;
+  $("text").type = box && box.secret ? "password" : "text";
+  $("text").value = early || (box && !isDots(box) ? box.text : "");
+  if (early) Native.write(early);
+  $("textGo").hidden = $("typeBack").hidden = live;
+  $("typeHint").textContent = box ? box.hint || "This goes straight to the TV." : "The TV reports no open text box. If you see one there, type here and send it.";
+}
+function openTyping() {
+  typing = true;
+  adopt(S.status === "READY" && S.box || null);
+  $("typeBar").hidden = false;
+  $("remote").classList.add("typing");
+  var t = $("text");
+  t.focus();
+  t.setSelectionRange(t.value.length, t.value.length);
+  Native.keyboard();
+}
+function closeTyping() {
+  typing = live = false; openedFor = null;
+  $("text").value = "";
+  clearTimeout(catchUp);
+  $("text").blur();
+  $("typeBar").hidden = true;
+  $("remote").classList.remove("typing");
+}
+/** Closed by the person: stay closed until another box opens. */
+function dismissTyping() { dismissed = S.box ? S.box.id : null; closeTyping(); }
+$("type").onclick = function () { if (typing) dismissTyping(); else openTyping(); };
+$("typeDone").onclick = dismissTyping;
+$("text").addEventListener("input", function () {
+  if (!live) return;
+  lastTyped = Date.now();
+  Native.write(this.value);
+});
+function sendText() { if ($("text").value) { Native.type($("text").value); $("text").value = ""; } }
+$("textGo").onclick = function () { Native.tick(); sendText(); };
+function pressEnter() { if (!live) sendText(); Native.enter(); }
+$("typeEnter").onclick = function () { Native.tick(); pressEnter(); };
+$("text").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); pressEnter(); } });
+// The arrows and buttons work while typing, without the phone's keyboard going away.
+["remote", "typeBar"].forEach(function (id) {
+  $(id).addEventListener("mousedown", function (e) { if (typing && e.target !== $("text")) e.preventDefault(); });
+});
+["editShade", "helpShade", "colorShade"].forEach(function (id) { $(id).addEventListener("click", function (e) { if (e.target === this) this.hidden = true; }); });
+
+/** The phone's back button. Returns true if there was something to close here. */
+function goBack() {
+  if (!$("helpShade").hidden) { $("helpShade").hidden = true; return true; }
+  if (!$("colorShade").hidden) { $("colorShade").hidden = true; return true; }
+  if (!$("editShade").hidden) { $("editShade").hidden = true; return true; }
+  if (typing) { dismissTyping(); return true; }
+  if (choosing && $("stepPick").hidden) { Native.cancelPairing(); startSetup(); return true; }
+  if (choosing && S && S.status !== "NO_TV") { endSetup(); return true; }
+  return false;
+}
+window.addEventListener("load", function () { if (window.Native) Native.ready(); });
+</script>
+</body>
+</html>

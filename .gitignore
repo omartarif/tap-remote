@@ -1,0 +1,8 @@
+# The signing key. Keep a copy somewhere safe: updates only install over the old version with the same key.
+key.p12
+
+build/
+ref/
+*.apk
+*.idsig
+__pycache__/
