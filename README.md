@@ -1,23 +1,44 @@
-# Tap Remote
+<p align="center"><img src="docs/hero.png" alt="Tap Remote: one tap on your phone, and the app is open on your TV"></p>
 
-An Android remote for Chromecast with Google TV, Google TV and Android TV, built around one thing: a button for each
-app that opens it on the TV in one tap.
+<h3 align="center"><a href="https://github.com/omartarif/tap-remote/releases/latest/download/TapRemote.apk">Download the app</a></h3>
+<p align="center">For Android 8 or newer. Works with Chromecast with Google TV, Google TV and Android TV.</p>
 
-- App buttons in the color of the app's icon, or a color you pick
-- Home-screen widget, single app icons and a Quick Settings tile
-- Arrows, volume, playback and power; app buttons wake the TV first
-- The phone's keyboard opens along with the TV's, and both texts stay the same
-- Share a YouTube link to Tap Remote and it plays on the TV, in SmartTube or the YouTube app
-- Several phones can be paired with the same TV
+Most TV remotes make you go home, find the app and open it. Tap Remote puts a button for each of your apps on your phone,
+and one tap opens it on the TV. If the TV is asleep, the button wakes it first.
 
-Needs Android 8 or newer on the phone. No account and no server: the phone talks to the TV over the home network.
+<table>
+  <tr>
+    <td width="33%"><img src="docs/remote.png" alt="App buttons above arrows, volume and playback keys"></td>
+    <td width="33%"><img src="docs/typing.png" alt="Typing in a search box, with the phone's keyboard open"></td>
+    <td width="33%"><img src="docs/colors.png" alt="Choosing a color for an app button"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Your apps first</b><br>The two you use most get the big buttons. The one on screen has a ring.</td>
+    <td valign="top"><b>Type like on your phone</b><br>Your keyboard opens along with the TV's, and the text shows up there as you type.</td>
+    <td valign="top"><b>In your colors</b><br>Buttons take the color of the app's icon, or any color you pick.</td>
+  </tr>
+</table>
+
+## Also in there
+
+- **Without opening the remote:** a home-screen widget, an icon for a single app, and a Quick Settings tile
+- **YouTube to the TV:** share a video to Tap Remote and it plays in SmartTube or the YouTube app, from the right second
+- **More than one phone:** everyone at home can pair with the same TV
+- **Private:** no account, no ads and no server. The phone talks to the TV over your home network.
 
 ## Install
 
-Install `TapRemote.apk`, pick your TV and type the code it shows. The phone and the TV need to be on the same Wi-Fi.
+1. Download `TapRemote.apk` on your phone and open it. Allow the install if Android asks.
+2. With the phone and the TV on the same Wi-Fi, pick your TV.
+3. Type the code the TV shows. You only do this once.
 
-Optional: install the same APK on the TV as well. The remote can then show the full list of apps on the TV and open any
-of them directly. In the app: Edit, then Show all.
+### Get every app on the TV
+
+Google TV does not share its list of apps with remotes. Install the same APK on the TV as well and Tap Remote shows them
+all, and opens each one directly. In the app, tap Edit and then Show all: it walks you through it.
+
+You can also do without. Pick from the ready-made apps, open an app once on the TV so that it shows up in the list, or
+share its Play Store page to Tap Remote.
 
 ## Build
 
@@ -60,3 +81,5 @@ The simulated TV in `test/mock_tv.py` uses the protocol definitions of
     python3 test/ui_test.py # screen
 
 The font is Commissioner, under the SIL Open Font License (`assets/FONT-LICENSE.txt`).
+
+Tap Remote is a personal project. It is not affiliated with Google or with any of the apps named here.
