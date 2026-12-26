@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/hero.png" alt="Tap Remote: one tap on your phone, and the app is open on your TV"></p>
 
-<h3 align="center"><a href="https://github.com/omartarif/tap-remote/releases/latest/download/TapRemote.apk">Download the app</a></h3>
+<h3 align="center"><a href="https://github.com/omartarif/tap-remote/releases/latest">Download the app</a></h3>
 <p align="center">For Android 8 or newer. Works with Chromecast with Google TV, Google TV and Android TV.</p>
 
 Most TV remotes make you go home, find the app and open it. Tap Remote puts a button for each of your apps on your phone,
